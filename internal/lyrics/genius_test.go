@@ -86,7 +86,7 @@ func TestRepairEmbedded(t *testing.T) {
 		},
 		{
 			name:        "instrumental note after a description of two paragraphs",
-			text:        "20 ContributorsForeword Lyrics“Foreword” opens the album.\n\nThe track doesn’t contain any… Read More This song is an instrumental2Embed",
+			text:        "20 ContributorsForeword Lyrics“Foreword” opens the album.\n\nThe track doesn’t contain any… Read More\u00a0This song is an instrumental2Embed",
 			title:       "Foreword",
 			want:        "",
 			wantChanged: true,
@@ -109,6 +109,41 @@ func TestRepairEmbedded(t *testing.T) {
 			name:        "another song naming the file's title in brackets",
 			text:        "300 ContributorsTranslationsEnglishNederlands中文KurdîDeutschPremonition (Intro) Lyrics[Intro]\nline one",
 			title:       "Intro",
+			want:        "",
+			wantChanged: true,
+		},
+		{
+			name:        "a single contributor",
+			text:        "1 ContributorHey Mama (Noodles Remix) Lyrics[Intro]\nline one",
+			title:       "Hey Mama (Noodles remix)",
+			want:        "[Intro]\nline one",
+			wantChanged: true,
+		},
+		{
+			name:        "a single contributor and a title starting with s",
+			text:        "1 Contributorsorry Lyrics[Verse]\nline one",
+			title:       "sorry",
+			want:        "[Verse]\nline one",
+			wantChanged: true,
+		},
+		{
+			name:        "a single contributor written in the plural",
+			text:        "1 Contributors Song Lyrics[Verse]\nline one",
+			title:       "Song",
+			want:        "[Verse]\nline one",
+			wantChanged: true,
+		},
+		{
+			name:        "a radio edit sings the page's song",
+			text:        "40 ContributorsTranslationsEspañolBad LyricsA description… Read More\u00a0[Verse 1]\nline one",
+			title:       "Bad (radio edit)",
+			want:        "[Verse 1]\nline one",
+			wantChanged: true,
+		},
+		{
+			name:        "the sung song's page on an instrumental",
+			text:        "12 ContributorsBusiness Lyrics[Verse 1]\nline one",
+			title:       "Business (instrumental)",
 			want:        "",
 			wantChanged: true,
 		},
@@ -152,7 +187,7 @@ func TestRepairEmbedded(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, changed := RepairEmbedded(tt.text, tt.title, metadata.SameTitle)
+			got, changed := RepairEmbedded(tt.text, tt.title, metadata.SameLyrics)
 			if got != tt.want || changed != tt.wantChanged {
 				t.Errorf("got %q changed %v, want %q changed %v", got, changed, tt.want, tt.wantChanged)
 			}

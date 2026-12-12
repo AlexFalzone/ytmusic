@@ -148,7 +148,7 @@ func TestResolveLyricsRepairsEmbeddedLyrics(t *testing.T) {
 		}
 		return p
 	}
-	genius := withTag("genius", "Song", "12 ContributorsSong Lyrics[Verse]\nline one\nYou might also likeline two12Embed")
+	genius := withTag("genius", "Song (radio edit)", "12 ContributorsSong Lyrics[Verse]\nline one\nYou might also likeline two12Embed")
 	other := withTag("other", "Bitch", "151 ContributorsFavorite Bitch Lyrics[Intro]\nline one")
 	instrumental := withTag("instrumental", "Business - Instrumental", "8 ContributorsBusiness (Instrumental) LyricsThis song is an instrumentalEmbed")
 	own := withTag("own", "Mine", "my own words")

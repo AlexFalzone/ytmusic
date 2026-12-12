@@ -328,7 +328,7 @@ func fileLength(path string, log *logger.Logger) time.Duration {
 }
 
 func repairEmbedded(path, text, title string, log *logger.Logger) func(*LyricsReport) {
-	repaired, changed := lyrics.RepairEmbedded(text, title, metadata.SameTitle)
+	repaired, changed := lyrics.RepairEmbedded(text, title, metadata.SameLyrics)
 	if !changed {
 		return func(*LyricsReport) {}
 	}

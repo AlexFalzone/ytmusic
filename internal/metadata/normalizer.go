@@ -2,6 +2,7 @@ package metadata
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -55,6 +56,36 @@ func SameTitle(a, b string) bool {
 	ta, va := cleanTitle(a)
 	tb, vb := cleanTitle(b)
 	return va.Key == vb.Key && Similarity(ta, tb) >= trackMatchThreshold
+}
+
+var (
+	bracketed     = regexp.MustCompile(`\s*[(\[][^)\]]*[)\]]`)
+	wordlessWords = regexp.MustCompile(`(?i)\b(instrumental|karaoke)\b`)
+)
+
+// Same words sung, whatever the version: a radio edit, a remix or a "(Club Mix)" has the song's lyrics, an
+// instrumental none. Looser than SameTitle on purpose: a wrong "no" here deletes the right lyrics.
+func SameLyrics(a, b string) bool {
+	ta, va := cleanTitle(a)
+	tb, vb := cleanTitle(b)
+	if wordless(a, va) != wordless(b, vb) {
+		return false
+	}
+	if Similarity(ta, tb) >= trackMatchThreshold {
+		return true
+	}
+	ba, bb := bracketed.ReplaceAllString(ta, ""), bracketed.ReplaceAllString(tb, "")
+	return ba != "" && bb != "" && Similarity(ba, bb) >= trackMatchThreshold
+}
+
+// The version markers miss "(Instrumental Mix)" and the like.
+func wordless(title string, v Version) bool {
+	for key := range strings.SplitSeq(v.Key, "+") {
+		if key == "instrumental" || key == "karaoke" {
+			return true
+		}
+	}
+	return slices.ContainsFunc(bracketed.FindAllString(title, -1), wordlessWords.MatchString)
 }
 
 // Applied to the query and to every candidate alike.

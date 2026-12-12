@@ -10,7 +10,7 @@ import (
 // Some taggers copy the whole Genius page into the lyrics tag: a header with the contributors, the translations and
 // "<Title> Lyrics", the song's description, ads between the lines and "Embed" at the end.
 var (
-	geniusHeader = regexp.MustCompile(`^\d+\s*Contributors`)
+	geniusHeader = regexp.MustCompile(`^(?:1\s*Contributors\s|1\s*Contributor|\d+\s*Contributors)`)
 	// Genius puts every section on a line of its own: one glued to the text before it ends the description.
 	gluedSection = regexp.MustCompile(`\S(\[[^\]\n]+\]\n)`)
 	// The description is cut short, even after paragraphs of its own.
@@ -29,7 +29,7 @@ const (
 // RepairEmbedded returns what a lyrics tag should hold; changed is false when text is left as it is. An empty result
 // means removing the tag: the text was blank, an instrumental's note or a page about another song. An empty title
 // skips that last check.
-func RepairEmbedded(text, title string, sameTitle func(a, b string) bool) (repaired string, changed bool) {
+func RepairEmbedded(text, title string, sameSong func(a, b string) bool) (repaired string, changed bool) {
 	if strings.TrimSpace(text) == "" {
 		return "", true
 	}
@@ -37,7 +37,7 @@ func RepairEmbedded(text, title string, sameTitle func(a, b string) bool) (repai
 	if loc == nil {
 		return text, false
 	}
-	body, named, ok := splitHeader(text[loc[1]:], title, sameTitle)
+	body, named, ok := splitHeader(text[loc[1]:], title, sameSong)
 	if !ok {
 		return text, false
 	}
@@ -61,7 +61,7 @@ const titleEnd = " Lyrics"
 
 // The header ends at the first " Lyrics" after which the song's title can end: a title may hold the word itself.
 // An empty title skips the check and takes the first.
-func splitHeader(rest, title string, sameTitle func(a, b string) bool) (body string, named, ok bool) {
+func splitHeader(rest, title string, sameSong func(a, b string) bool) (body string, named, ok bool) {
 	first := strings.Index(rest, titleEnd)
 	if first < 0 {
 		return "", false, false
@@ -70,7 +70,7 @@ func splitHeader(rest, title string, sameTitle func(a, b string) bool) (body str
 		return rest[first+len(titleEnd):], true, true
 	}
 	for end := first; end >= 0; {
-		if namesSong(rest[:end], title, sameTitle) {
+		if namesSong(rest[:end], title, sameSong) {
 			return rest[end+len(titleEnd):], true, true
 		}
 		next := strings.Index(rest[end+len(titleEnd):], titleEnd)
@@ -83,11 +83,11 @@ func splitHeader(rest, title string, sameTitle func(a, b string) bool) (body str
 }
 
 // The song's title comes after the names of the translations, glued to them: "TranslationsРусскийSurvival".
-func namesSong(pageTitle, title string, sameTitle func(a, b string) bool) bool {
+func namesSong(pageTitle, title string, sameSong func(a, b string) bool) bool {
 	pageTitle = strings.TrimPrefix(pageTitle, "Translations")
 	prev := ' '
 	for i, r := range pageTitle {
-		if (i == 0 || gluedAfter(prev) && startsWord(r)) && sameTitle(pageTitle[i:], title) {
+		if (i == 0 || gluedAfter(prev) && startsWord(r)) && sameSong(pageTitle[i:], title) {
 			return true
 		}
 		prev = r

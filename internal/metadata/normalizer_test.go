@@ -292,3 +292,31 @@ func TestSameTitle(t *testing.T) {
 		}
 	}
 }
+
+func TestSameLyrics(t *testing.T) {
+	tests := []struct {
+		a, b string
+		want bool
+	}{
+		{"Bad (radio edit)", "Bad", true},
+		{"Andiamo (extended version)", "Andiamo", true},
+		{"Rap God (Mr. Cii remix)", "Rap God", true},
+		{"The Way I Am (live from Fuji Rock Festival, Japan / 2001)", "The Way I Am", true},
+		{"Greg (a cappella)", "Greg", true},
+		{"Song (sped up)", "Song", true},
+		{"Song (Club Mix)", "Song", true},
+		{"Song (Spanish Version)", "Song", true},
+		{"Song (Live) (Instrumental)", "Song", false},
+		{"Song (Instrumental Mix)", "Song", false},
+		{"Business (instrumental)", "Business (Instrumental)", true},
+		{"Business (instrumental)", "Business", false},
+		{"Lose Yourself", "Lose Yourself (karaoke version)", false},
+		{"Favorite Bitch", "Bitch", false},
+		{"Premonition (Intro)", "Intro", false},
+	}
+	for _, tt := range tests {
+		if got := SameLyrics(tt.a, tt.b); got != tt.want {
+			t.Errorf("SameLyrics(%q, %q) = %v, want %v", tt.a, tt.b, got, tt.want)
+		}
+	}
+}
