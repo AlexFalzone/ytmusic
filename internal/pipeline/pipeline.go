@@ -8,6 +8,7 @@ import (
 	"runtime/debug"
 	"strings"
 	"sync"
+	"time"
 
 	"ytmusic/internal/config"
 	"ytmusic/internal/downloader"
@@ -57,11 +58,15 @@ type dirImporter interface {
 }
 
 type lyricsFetcher interface {
-	Fetch(ctx context.Context, artist, title, album string) (lyrics.Result, error)
+	Fetch(ctx context.Context, q lyrics.Query) (lyrics.Result, error)
+}
+
+func lyricsClient(cfg config.Config) *lyrics.Client {
+	return lyrics.NewClient(cfg.LyricsTimeout, metadata.SameTitle)
 }
 
 func Run(ctx context.Context, cfg config.Config, log *logger.Logger, tmpDir string, hooks Hooks) (Report, error) {
-	return run(ctx, cfg, log, tmpDir, hooks, importer.New(cfg, log), lyrics.NewClient(cfg.LyricsTimeout))
+	return run(ctx, cfg, log, tmpDir, hooks, importer.New(cfg, log), lyricsClient(cfg))
 }
 
 func run(ctx context.Context, cfg config.Config, log *logger.Logger, tmpDir string, hooks Hooks, imp dirImporter, lf lyricsFetcher) (Report, error) {
@@ -199,7 +204,7 @@ func RunImportOnly(ctx context.Context, cfg config.Config, log *logger.Logger, d
 }
 
 func ResolveLyrics(ctx context.Context, cfg config.Config, log *logger.Logger, dir string) error {
-	report, err := resolveLyrics(ctx, dir, log, lyrics.NewClient(cfg.LyricsTimeout))
+	report, err := resolveLyrics(ctx, dir, log, lyricsClient(cfg))
 	if err != nil {
 		return err
 	}
@@ -216,6 +221,8 @@ type LyricsReport struct {
 	NotFound int
 	Failed   int
 	Skipped  int // already has lyrics, or nothing to search with
+	Cleaned  int // lyrics tag copied from a Genius page, now the lyrics alone
+	Removed  int // lyrics tag blank, an instrumental's note or another song's
 	lastErr  error
 }
 
@@ -260,6 +267,11 @@ func resolveLyrics(ctx context.Context, dir string, log *logger.Logger, lf lyric
 			continue
 		}
 
+		title := metadata.FirstTag(tags, taglib.Title)
+		if _, ok := tags[taglib.Lyrics]; ok {
+			record(repairEmbedded(path, metadata.FirstTag(tags, taglib.Lyrics), title, log))
+		}
+
 		lrcPath := strings.TrimSuffix(path, filepath.Ext(path)) + ".lrc"
 		if _, err := os.Stat(lrcPath); err == nil {
 			log.Debug("lyrics already exist: %s", filepath.Base(lrcPath))
@@ -267,7 +279,6 @@ func resolveLyrics(ctx context.Context, dir string, log *logger.Logger, lf lyric
 			continue
 		}
 
-		title := metadata.FirstTag(tags, taglib.Title)
 		artist := metadata.FirstTag(tags, taglib.Artist)
 		album := metadata.FirstTag(tags, taglib.Album)
 		if title == "" || artist == "" {
@@ -286,7 +297,7 @@ func resolveLyrics(ctx context.Context, dir string, log *logger.Logger, lf lyric
 				}
 			}()
 
-			result, err := lf.Fetch(ctx, artist, title, album)
+			result, err := lf.Fetch(ctx, lyrics.Query{Artist: artist, Title: title, Album: album, Duration: fileLength(path, log)})
 			if ctx.Err() != nil {
 				return
 			}
@@ -301,9 +312,40 @@ func resolveLyrics(ctx context.Context, dir string, log *logger.Logger, lf lyric
 
 	wg.Wait()
 
-	log.Info("lyrics: %d synced, %d plain, %d not found, %d failed, %d skipped",
-		report.Synced, report.Plain, report.NotFound, report.Failed, report.Skipped)
+	log.Info("lyrics: %d synced, %d plain, %d not found, %d failed, %d skipped; lyrics tags: %d cleaned, %d removed",
+		report.Synced, report.Plain, report.NotFound, report.Failed, report.Skipped, report.Cleaned, report.Removed)
 	return report, nil
+}
+
+// Zero means unknown: LRCLib is then asked without a length, and its search is not tried.
+func fileLength(path string, log *logger.Logger) time.Duration {
+	props, err := taglib.ReadProperties(path)
+	if err != nil {
+		log.Debug("reading the length of %s: %v", filepath.Base(path), err)
+		return 0
+	}
+	return props.Length
+}
+
+func repairEmbedded(path, text, title string, log *logger.Logger) func(*LyricsReport) {
+	repaired, changed := lyrics.RepairEmbedded(text, title, metadata.SameTitle)
+	if !changed {
+		return func(*LyricsReport) {}
+	}
+	var value []string // none removes the tag
+	if repaired != "" {
+		value = []string{repaired}
+	}
+	if err := taglib.WriteTags(path, map[string][]string{taglib.Lyrics: value}, 0); err != nil {
+		log.Debug("repairing the lyrics tag of %s: %v", filepath.Base(path), err)
+		return func(r *LyricsReport) { r.Failed++; r.lastErr = err }
+	}
+	if repaired == "" {
+		log.Debug("removed the lyrics tag of %s", filepath.Base(path))
+		return func(r *LyricsReport) { r.Removed++ }
+	}
+	log.Debug("cleaned the lyrics tag of %s", filepath.Base(path))
+	return func(r *LyricsReport) { r.Cleaned++ }
 }
 
 func saveLyrics(result lyrics.Result, path, lrcPath, title string, log *logger.Logger) func(*LyricsReport) {

@@ -50,6 +50,13 @@ func NormalizeQuery(title, artist string) (SearchQuery, Version) {
 	return SearchQuery{Title: base, Artist: primaryArtist(artist)}, version
 }
 
+// Same song and same version, by the rule that places tracks on an album.
+func SameTitle(a, b string) bool {
+	ta, va := cleanTitle(a)
+	tb, vb := cleanTitle(b)
+	return va.Key == vb.Key && Similarity(ta, tb) >= trackMatchThreshold
+}
+
 // Applied to the query and to every candidate alike.
 func cleanTitle(raw string) (string, Version) {
 	title := stripNoise(raw)

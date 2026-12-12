@@ -269,3 +269,26 @@ func TestSameConcert(t *testing.T) {
 		})
 	}
 }
+
+func TestSameTitle(t *testing.T) {
+	tests := []struct {
+		a, b string
+		want bool
+	}{
+		{"Fall", "Fall", true},
+		{"My Dad's Gone Crazy", "My Dads Gone Crazy", true},
+		{"The Re‐Up", "The Re-Up", true},
+		{"Just Don't Give A Fuck - Live From Tramps, New York / 1999", "Just Don’t Give a Fuck (live from Tramps, New York / 1999)", true},
+		{"Curtains Close (Skit)", "Curtains Close", true},
+		{"Fall", "Falling", false},
+		{"Rap God (Mr. Cii remix)", "Rap God", false},
+		{"Favorite Bitch", "Bitch", false},
+		{"Premonition (Intro)", "Intro", false},
+		{"Fuel (Shady edition)", "Fuel", false},
+	}
+	for _, tt := range tests {
+		if got := SameTitle(tt.a, tt.b); got != tt.want {
+			t.Errorf("SameTitle(%q, %q) = %v, want %v", tt.a, tt.b, got, tt.want)
+		}
+	}
+}

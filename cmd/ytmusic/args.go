@@ -154,7 +154,7 @@ Options:
   -f, --format <format>      Audio format: mp3, m4a, opus, flac, etc. (default: mp3)
   -o, --output <dir>         Output directory (default: ~/Music)
       --no-lyrics            Skip lyrics fetching
-      --lyrics-only <dir>    Fetch lyrics only for existing files in directory
+      --lyrics-only <dir>    Fetch lyrics for existing files, repair lyrics tags
       --import-only <dir>    Resolve metadata and lyrics for existing files (no download)
   -c, --config <path>        Path to config file
   -h, --help                 Show this help message

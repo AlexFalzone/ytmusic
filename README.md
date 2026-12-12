@@ -46,7 +46,7 @@ ytmusic [options] <playlist_url>
 -o, --output <dir>         Output directory (default: ~/Music)
 -c, --config <path>        Config file path
     --no-lyrics            Skip lyrics fetching
-    --lyrics-only <dir>    Fetch lyrics for existing audio files
+    --lyrics-only <dir>    Fetch lyrics for existing audio files, repair lyrics tags
     --import-only <dir>    Resolve metadata and lyrics for existing audio files (no download)
     --init-config          Create default config file
 -h, --help                 Help
@@ -58,6 +58,9 @@ Missing lyrics and metadata are warnings with exit code `0`.
 
 Nothing in the library is ever overwritten: a name already taken gives `Song_2.mp3`. A file that cannot reach the
 library stays in the temporary folder named by the warning, which is then not removed.
+
+A file that already has an `.lrc` keeps it. `--lyrics-only`
+and `--import-only` also repair lyrics tags that other taggers copied.
 
 ## Configuration
 
